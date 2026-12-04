@@ -40,6 +40,7 @@ class IG:
             raise SystemExit(f"Missing IG settings: {', '.join(missing)}")
         self.base = BASE[os.getenv("IG_ACC_TYPE", "LIVE").upper()]
         self.s = requests.Session()
+        self.current_account = None
         self.s.headers.update({
             "X-IG-API-KEY": os.environ["IG_API_KEY"],
             "Content-Type": "application/json; charset=UTF-8",
@@ -57,6 +58,22 @@ class IG:
                       json={"identifier": os.environ["IG_USERNAME"], "password": os.environ["IG_PASSWORD"]})
         self.s.headers["CST"] = r.headers["CST"]
         self.s.headers["X-SECURITY-TOKEN"] = r.headers["X-SECURITY-TOKEN"]
+        try:
+            self.current_account = r.json().get("currentAccountId")
+        except ValueError:
+            self.current_account = None
+
+    def accounts(self) -> dict:
+        """Every account under this login (read-only)."""
+        return self._req("GET", "/accounts", "1").json()
+
+    def switch_account(self, account_id: str):
+        """Point this API session at another account under the same login. Changes nothing on the
+        account itself; the login's default account is left as it is (defaultAccount false)."""
+        r = self._req("PUT", "/session", "1", json={"accountId": account_id, "defaultAccount": False})
+        if r.headers.get("X-SECURITY-TOKEN"):
+            self.s.headers["X-SECURITY-TOKEN"] = r.headers["X-SECURITY-TOKEN"]
+        self.current_account = account_id
 
     def logout(self):
         try:
@@ -142,6 +159,13 @@ def main(argv=None):
             update_trades(con, ig, days=7)
         except Exception as e:  # never let this stop the price update
             log.warning("IG trade history not updated: %s", e)
+        # Every other account under the login (CFD, crypto, share dealing): deals and open positions,
+        # into the *_all tables with an account id. It switches the session back to the default account after.
+        try:
+            from .ig_accounts import update_all
+            update_all(con, ig, days=7)
+        except Exception as e:
+            log.warning("IG other accounts not updated: %s", e)
         # IG client sentiment (% of clients long/short) - behavioural data, recorded nightly
         try:
             from .ig_sentiment import update as update_sentiment

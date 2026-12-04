@@ -54,6 +54,10 @@ jobs:
         continue-on-error: true
         run: python -m helios_data.ig_positions
 
+      - name: Other IG accounts - CFD, crypto, share dealing (last 2 days and open positions, read-only)
+        continue-on-error: true
+        run: python -m helios_data.ig_accounts --days 2
+
       - name: Warehouse status
         if: always()
         run: python -m helios_data.status
