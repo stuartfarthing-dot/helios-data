@@ -38,6 +38,17 @@ SERIES = {
     "DTWEXBGS": ("US dollar broad trade-weighted index", "daily"),
     "STLFSI4": ("St. Louis Fed financial stress index", "weekly"),
     "NFCI": ("Chicago Fed national financial conditions index", "weekly"),
+    # US labour market (5 Dec 2026, Stuart: jobs data is the leading narrative now). Official figures,
+    # independent of the economic-calendar actuals feed.
+    "PAYEMS": ("US non-farm payrolls, thousands (monthly level)", "monthly"),
+    "UNRATE": ("US unemployment rate, %", "monthly"),
+    "ICSA": ("US initial jobless claims (weekly, seasonally adjusted)", "weekly"),
+    "CCSA": ("US continuing jobless claims (weekly, seasonally adjusted)", "weekly"),
+    "JTSJOL": ("US job openings (JOLTS), thousands", "monthly"),
+    # US yield curve across the time spectrum (theme T8): 3-month, 2-year and 30-year alongside DGS10.
+    "DGS3MO": ("US 3-month Treasury yield, %", "daily"),
+    "DGS2": ("US 2-year Treasury yield, %", "daily"),
+    "DGS30": ("US 30-year Treasury yield, %", "daily"),
     "IRLTLT01GBM156N": ("UK 10-year government bond yield, %", "monthly"),
     "IRLTLT01DEM156N": ("Germany 10-year government bond yield, %", "monthly"),
     "IRLTLT01JPM156N": ("Japan 10-year government bond yield, %", "monthly"),
