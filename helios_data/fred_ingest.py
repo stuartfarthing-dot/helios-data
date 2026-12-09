@@ -49,6 +49,14 @@ SERIES = {
     "DGS3MO": ("US 3-month Treasury yield, %", "daily"),
     "DGS2": ("US 2-year Treasury yield, %", "daily"),
     "DGS30": ("US 30-year Treasury yield, %", "daily"),
+    # Macro drivers (9 Dec 2026, Stuart: hierarchy of views with US rates and oil at the top, GDP and jobs as
+    # context; past and projected numbers shown together in the view book).
+    "DFF": ("US effective federal funds rate, % (daily)", "daily"),
+    "A191RL1Q225SBEA": ("US real GDP growth, annualised quarter on quarter, %", "quarterly"),
+    "CPIAUCSL": ("US consumer price index, all items (monthly level)", "monthly"),
+    "PCEPILFE": ("US core PCE price index (monthly level)", "monthly"),
+    "DCOILBRENTEU": ("Brent crude spot price, $/bbl (EIA via FRED)", "daily"),
+    "DCOILWTICO": ("WTI crude spot price, $/bbl (EIA via FRED)", "daily"),
     "IRLTLT01GBM156N": ("UK 10-year government bond yield, %", "monthly"),
     "IRLTLT01DEM156N": ("Germany 10-year government bond yield, %", "monthly"),
     "IRLTLT01JPM156N": ("Japan 10-year government bond yield, %", "monthly"),
