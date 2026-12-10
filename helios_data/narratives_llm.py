@@ -1,4 +1,4 @@
-"""MR-10 method "llm-1.1": a small Claude model reads each headline and assigns narratives.
+"""MR-10 method "llm-1.2": a small Claude model reads each headline and assigns narratives.
 
 Runs alongside the rule-based method (rules-1.x); both are stored side by side under their own
 method_version, so they can be compared and neither overwrites the other.
@@ -42,7 +42,8 @@ from . import narratives as nar
 
 log = logging.getLogger("narratives_llm")
 
-METHOD_VERSION = "llm-1.1"   # 1.1 (19 Nov 2026): narrative list gains energy_supply_shock; llm-1.0 rows kept
+METHOD_VERSION = "llm-1.2"   # 1.2 (9 Dec 2026): list gains cyber_threat. 1.1 (19 Nov): energy_supply_shock.
+                             # Earlier rows are kept
 MODEL = "claude-haiku-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
 BATCH = 40                                   # headlines per call
