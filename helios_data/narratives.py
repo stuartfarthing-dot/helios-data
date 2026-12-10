@@ -1,6 +1,7 @@
 """MR-10 narratives: classify stored headlines into market narratives and measure them each day.
 
-Method "rules-1.2" (transparent, no paid services; 1.2 added energy_supply_shock, 1.1 tightened geopolitical_risk):
+Method "rules-1.3" (transparent, no paid services; 1.3 added cyber_threat, 1.2 energy_supply_shock, 1.1 tightened
+geopolitical_risk):
   * A fixed starting set of narratives (NARRATIVES). Each has two or three word groups; a headline
     (plus its permitted summary) belongs to the narrative only if it matches at least one term from
     EVERY group, e.g. Fed easing = {Fed words} AND {cut / easing words}.
@@ -40,13 +41,13 @@ import pandas as pd
 
 log = logging.getLogger("narratives")
 
-METHOD_VERSION = "rules-1.2"   # 1.2 (19 Nov 2026): adds energy_supply_shock. 1.1 (12 Nov): geopolitical_risk needs
+METHOD_VERSION = "rules-1.3"   # 1.3 (9 Dec 2026): adds cyber_threat. 1.2 (19 Nov 2026): adds energy_supply_shock. 1.1 (12 Nov): geopolitical_risk needs
                                # market context. Rows of earlier versions are kept.
 MIN_STORIES = 5            # a family needs this many relevant stories on a day to count
 ACTIVE_PREV = 0.02         # prevalence threshold for "active"
 CORE_FAMILIES = ("guardian", "nyt")
 
-# ---------------------------------------------------------------- taxonomy (method rules-1.2)
+# ---------------------------------------------------------------- taxonomy (method rules-1.3)
 
 FED = ["fed", "federal reserve", "fomc", "us central bank", "fed chair", "fed's"]
 BOE = ["bank of england", "boe", "monetary policy committee", "threadneedle street"]
@@ -201,6 +202,30 @@ NARRATIVES = [
                  ["suppl*", "shortage*", "disrupt*", "blockade*", "strait", "hormuz", "red sea", "shipping",
                   "spike*", "jump*", "surge*", "soar*", "record", "new high", "embargo*", "outage*", "attack*",
                   "output cut*", "production cut*", "rationing"]]),
+    # rules-1.3 (9 Dec 2026): breach and hack stories rose from about 0.8% of headlines in mid-November to about
+    # 3% in early December (Woolworths, Australia Post, Nestle, LG Energy, Transnet, US agencies), and the AI /
+    # encryption warnings of 3 Dec moved cybersecurity stocks and bitcoin. Half of these headlines matched no
+    # narrative; llm-1.1 had suggested a cyber theme 230 times. Group 1 is the attack itself; group 2 asks for a
+    # target or an impact, which keeps out how-to pieces, hackathons and most political hacking coverage.
+    dict(id="cyber_threat", title="Cyber attacks and data breaches",
+         description="Hacks, ransomware and data breaches hitting companies, infrastructure, governments or the "
+                     "financial system, and threats to encryption (AI, quantum), including the cybersecurity-stock "
+                     "and crypto response.",
+         countries="global", assets="equities,crypto,gold",
+         groups=[["cyber-attack*", "cyberattack*", "cyber attack*", "cybersecurity", "cyber security",
+                  "cyber-security", "cyber threat*", "cyber incident*", "cyber breach*", "cyber criminal*",
+                  "cyber-criminal*", "cybercrim*", "cyber risk*", "cyber stock*", "cyber defen*", "hack", "hacks",
+                  "hacked", "hacker*", "hacking", "ransomware", "malware", "spyware", "data breach*", "data leak*",
+                  "data theft", "stolen data", "dark web", "ddos", "zero-day", "encryption", "post-quantum",
+                  "quantum threat*"],
+                 ["compan*", "firm*", "bank*", "customer*", "clients", "data", "records", "million*", "billion*",
+                  "stock*", "shares", "investor*", "market*", "ipo", "operations", "production", "plant*",
+                  "factor*", "outage*", "offline", "disrupt*", "shut*", "halt*", "ransom*", "demand*", "payment*",
+                  "pays", "paid", "crypto*", "bitcoin", "exchange*", "retailer*", "supply chain*", "force majeure",
+                  "insur*", "refund*", "threat*", "warn*", "fear*", "risk*", "danger*", "infrastructure", "grid",
+                  "central bank*", "financial system", "attack*", "breach*", "hospital*", "health", "port", "ports",
+                  "ship*", "airline*", "government", "agenc*", "database*", "platform*", "systems", "network*",
+                  "fallout", "damage*", "affected", "access", "surge*", "attempts", "service*"]]),
 ]
 
 # Broad vocabulary that makes a headline "relevant" market / economic coverage (the denominator).

@@ -41,6 +41,10 @@ A missing GDELT file, a failed feed or a missing key is written to `news.collect
 | `narrative_daily_latest` (view) | Latest computation of each day |
 | `narrative_now` (view) | Latest observation of every narrative, for the Macro Pressure Map |
 
+## Versions `rules-1.3` and `llm-1.2` (9 Dec 2026)
+
+Both add one narrative, **cyber_threat** (cyber attacks and data breaches: hacks, ransomware and breaches hitting companies, infrastructure, governments or the financial system, and threats to encryption from AI or quantum computing, including the cybersecurity-stock and crypto response). Breach and hack headlines rose from about 0.8% of items in mid-November to about 3% in early December, half of them matched no narrative, and `llm-1.1` had suggested a cyber theme 230 times. The rule needs an attack word **and** a target or impact word, which keeps out how-to pieces, hackathons and most political hacking stories. Everything else is unchanged. The new versions reclassify every stored headline, newest first; the `rules-1.2` and `llm-1.1` rows are kept.
+
 ## Versions `rules-1.2` and `llm-1.1` (19 Nov 2026)
 
 Both add one narrative, **energy_supply_shock** (oil and energy supply shock: supply disrupted or threatened by shipping routes, blockades, attacks or production cuts, or energy prices spiking because of it). Stuart's blind check of 100 headlines (Q8.1) found the list had no home for these stories. Everything else is unchanged. The new versions reclassify every stored headline; the `rules-1.1` and `llm-1.0` rows are kept.
