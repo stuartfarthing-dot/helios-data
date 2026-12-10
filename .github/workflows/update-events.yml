@@ -10,7 +10,7 @@ on:
         required: false
         default: ""
       ff_actuals:
-        description: "Actual figures: blank = last 14 days, test = one week (measure cost), backfill = Apr 2025 to today"
+        description: "Actual figures: blank = from the last stored actual, test = last full week (measure cost), backfill = Apr 2025 to today"
         required: false
         default: ""
 
@@ -51,7 +51,7 @@ jobs:
       - name: Australian rates (RBA tables F1 and F2)
         continue-on-error: true
         run: python -m helios_data.rba_ingest
-      - name: Economic-calendar actual figures (Forex Factory via Apify, pay per event)
+      - name: Economic-calendar actual figures (Forex Factory via Apify scrapemint actor, pay per event)
         continue-on-error: true
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
