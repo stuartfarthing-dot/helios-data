@@ -42,8 +42,10 @@ def test_update_skips_failures_and_is_idempotent():
             raise RuntimeError("down")
         return BOE_CSV.replace("IUDBEDR", code)
 
-    def fo(cdid):
-        return ONS_Q if cdid == "IHYQ" else ONS_M
+    def fo(cdid, ds=None):
+        if cdid == "IHYQ":
+            return ONS_Q if ds == "pn2" else {"quarters": [{"date": "2026 Q2", "value": "0.2"}]}
+        return ONS_M
 
     r1 = uk.update(con, fetch_b=fb, fetch_o=fo)
     r2 = uk.update(con, fetch_b=fb, fetch_o=fo)
@@ -51,6 +53,7 @@ def test_update_skips_failures_and_is_idempotent():
     assert r1 == r2
     n = con.execute("SELECT count(*) FROM fred_series WHERE series_id = 'ONS_D7G7'").fetchone()[0]
     assert n == 2
+    assert con.execute("SELECT max(d) FROM fred_series WHERE series_id = 'ONS_IHYQ'").fetchone()[0] == date(2026, 7, 1)
 
 
 def test_ons_urls_try_website_then_beta_api():
