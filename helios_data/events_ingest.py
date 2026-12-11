@@ -253,6 +253,20 @@ YAHOO_AGRI = ["ZC=F", "ZW=F", "KE=F", "ZS=F", "ZM=F", "ZL=F", "KC=F", "SB=F", "C
               "LE=F", "GF=F", "HE=F"]
 
 
+# Australia: banks against miners within the ASX (11 Dec 2026, board Q22.16; Stuart 5 Dec: look at miners vs
+# banks rather than the whole index). S&P/ASX 200 and its Financials and Materials sector indices, plus the big
+# four banks and the three big iron-ore miners as a basket in case the sector indices are thin on Yahoo.
+YAHOO_ASX = ["^AXJO", "^AXFJ", "^AXMJ", "CBA.AX", "WBC.AX", "NAB.AX", "ANZ.AX", "BHP.AX", "RIO.AX", "FMG.AX"]
+
+# AI casualties through 2027 (11 Dec 2026, board Q22.18, theme T4): listed companies whose business is labour
+# that AI could replace first: IT services and consulting (ACN, CTSH, INFY, WIT, EPAM, CAP.PA), outsourced
+# customer service (CNXC, TEP.PA), staffing (RHI, HAS.L), advertising (OMC, PUB.PA), education (CHGG), and
+# US bank ETFs (KBE, KRE). Data only, for the adoption tracker; no view or trade implied
+# (research/q22-18-ai-casualties.md).
+YAHOO_AI_T4 = ["ACN", "CTSH", "INFY", "WIT", "EPAM", "CAP.PA", "CNXC", "TEP.PA", "RHI", "HAS.L", "OMC",
+               "PUB.PA", "CHGG", "KBE", "KRE"]
+
+
 def _fetch_yahoo_history(ticker: str):
     import yfinance as yf
     return yf.Ticker(ticker).history(period="max", auto_adjust=True)
@@ -270,7 +284,8 @@ def fetch_yahoo_daily(ticker: str, timeout: float = 60):
 def update_yahoo_daily(con, tickers=None, fetch=fetch_yahoo_daily) -> dict:
     from . import db
     out = {}
-    for t in tickers or (YAHOO_DAILY + YAHOO_ETFS + YAHOO_KOREA + YAHOO_MSCI + YAHOO_FUTURES + YAHOO_AGRI):
+    for t in tickers or (YAHOO_DAILY + YAHOO_ETFS + YAHOO_KOREA + YAHOO_MSCI + YAHOO_FUTURES + YAHOO_AGRI
+                            + YAHOO_ASX + YAHOO_AI_T4):
         try:
             h = fetch(t)
         except Exception as exc:

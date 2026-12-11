@@ -87,6 +87,21 @@ SERIES = {
     "IRSTCI01MXM156N": ("Mexico call money / overnight rate, %", "monthly"),
     "IR3TIB01ZAM156N": ("South Africa 3-month interbank rate, %", "monthly"),
     "IRSTCI01ZAM156N": ("South Africa call money / overnight rate, %", "monthly"),
+    # Australian house prices (11 Dec 2026, board Q22.16, theme T5): BIS residential property price index for
+    # the eight capital cities, nominal and CPI-deflated, quarterly from 1970. Free and clean; the monthly
+    # Cotality Home Value Index has no free download (its monthly media release is the free read).
+    "QAUN628BIS": ("Australia residential property prices, nominal, index 2010=100 (BIS, 8 capitals)", "quarterly"),
+    "QAUR628BIS": ("Australia residential property prices, real (CPI-deflated), index 2010=100 (BIS)", "quarterly"),
+    # AI adoption tracker (11 Dec 2026, board Q22.18, theme T4): Indeed job postings by occupation, US, daily
+    # 7-day average, index 1 Feb 2020 = 100. Postings in the occupations most exposed to AI against the total.
+    # Indeed's terms: internal research use only, not to be passed on to third parties.
+    "IHLIDXUS": ("US job postings on Indeed, all, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPSOFTDEVE": ("US software development job postings on Indeed, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPBAFI": ("US banking and finance job postings on Indeed, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPACCO": ("US accounting job postings on Indeed, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPCUSTSERV": ("US customer service job postings on Indeed, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPADMIASSI": ("US administrative assistance job postings on Indeed, index Feb 2020=100", "daily"),
+    "IHLIDXUSTPHUMARESO": ("US human resources job postings on Indeed, index Feb 2020=100", "daily"),
 }
 
 SCHEMA = """
