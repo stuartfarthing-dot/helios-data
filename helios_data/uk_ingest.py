@@ -51,14 +51,15 @@ BOE_SERIES = {
 }
 BOE_FROM = date(1990, 1, 1)
 
-# cdid: (dataset, website path, label)
+# cdid: (dataset or datasets to try, website path, label). With several datasets the one reaching the latest
+# period wins: quarterly GDP appears first in PN2 (first estimate) and only later in QNA.
 ONS_SERIES = {
     "D7G7": ("mm23", "economy/inflationandpriceindices", "CPI 12-month rate, %"),
     "DKO8": ("mm23", "economy/inflationandpriceindices", "Core CPI (ex energy, food, alcohol, tobacco) 12-month rate, %"),
     "MGSX": ("lms", "employmentandlabourmarket/peoplenotinwork/unemployment", "Unemployment rate 16+, %"),
     "KAI9": ("lms", "employmentandlabourmarket/peopleinwork/earningsandworkinghours", "AWE regular pay, 3m avg, % y/y"),
     "ECY2": ("mgdp", "economy/grossdomesticproductgdp", "Monthly GDP index"),
-    "IHYQ": ("qna", "economy/grossdomesticproductgdp", "Real GDP q/q growth, %"),
+    "IHYQ": (("pn2", "qna"), "economy/grossdomesticproductgdp", "Real GDP q/q growth, %"),
 }
 
 SCHEMA = """
@@ -99,15 +100,21 @@ def parse_boe(text: str, code: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- ONS
-def ons_urls(cdid: str) -> list[str]:
-    ds, path, _ = ONS_SERIES[cdid]
+def ons_datasets(cdid: str) -> tuple:
+    ds = ONS_SERIES[cdid][0]
+    return ds if isinstance(ds, tuple) else (ds,)
+
+
+def ons_urls(cdid: str, ds: str | None = None) -> list[str]:
+    _, path, _ = ONS_SERIES[cdid]
+    ds = ds or ons_datasets(cdid)[0]
     uri = f"/{path}/timeseries/{cdid.lower()}/{ds}"
     return [f"https://www.ons.gov.uk{uri}/data", f"https://api.beta.ons.gov.uk/v1/data?uri={uri}"]
 
 
-def fetch_ons(cdid: str) -> dict:
+def fetch_ons(cdid: str, ds: str | None = None) -> dict:
     last = None
-    for url in ons_urls(cdid):
+    for url in ons_urls(cdid, ds):
         try:
             r = requests.get(url, timeout=90, headers=UA)
             r.raise_for_status()
@@ -173,11 +180,17 @@ def update(con, only=None, fetch_b=fetch_boe, fetch_o=fetch_ons) -> dict:
         sid = f"ONS_{cdid}"
         if only and sid not in only:
             continue
-        try:
-            res[sid] = write(con, parse_ons(fetch_o(cdid), cdid))
-        except Exception as exc:
-            log.warning("%s failed: %s", sid, exc)
-            res[sid] = None
+        best = None
+        for ds in ons_datasets(cdid):
+            try:
+                js = fetch_o(cdid) if len(ons_datasets(cdid)) == 1 else fetch_o(cdid, ds)
+                df = parse_ons(js, cdid)
+            except Exception as exc:
+                log.warning("%s (%s) failed: %s", sid, ds, exc)
+                continue
+            if not df.empty and (best is None or df["d"].max() > best["d"].max()):
+                best = df
+        res[sid] = write(con, best) if best is not None else None
     log.info("uk_ingest: %s", res)
     return res
 
