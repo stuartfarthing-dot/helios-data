@@ -51,6 +51,9 @@ jobs:
       - name: Australian rates (RBA tables F1 and F2)
         continue-on-error: true
         run: python -m helios_data.rba_ingest
+      - name: UK macro (Bank of England rates and gilt yields; ONS CPI, unemployment, earnings, GDP)
+        continue-on-error: true
+        run: python -m helios_data.uk_ingest
       - name: Economic-calendar actual figures (Forex Factory via Apify scrapemint actor, pay per event)
         continue-on-error: true
         env:
