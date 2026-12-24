@@ -56,6 +56,10 @@ jobs:
         run: python -m helios_data.uk_ingest
       - name: Economic-calendar actual figures (Forex Factory via Apify scrapemint actor, pay per event)
         # last step, no continue-on-error: a blocked run, or a week with no actual figures, turns the run red
+        # Paused on the nightly schedule (24 Dec): scrapemint returns events with blank actuals, so each night
+        # would spend ~$0.5 of the $5 monthly Apify allowance for nothing. Manual runs still work.
+        # To resume nightly, delete the 'if' line below.
+        if: github.event_name == 'workflow_dispatch'
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
