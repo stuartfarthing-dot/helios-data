@@ -86,3 +86,47 @@ def test_nightly_start_fills_gap_from_last_actual():
 def test_scrapemint_windows_are_30_days():
     w = list(fa.windows(date(2025, 4, 7), date(2025, 8, 31), days=fa.ACTORS["scrapemint"]["window"]))
     assert all((b - a).days <= 29 for a, b in w)
+
+
+class _Resp:
+    def __init__(self, code, payload=None, text=""):
+        self.status_code, self._p, self.text = code, payload, text
+
+    def json(self):
+        if self._p is None:
+            raise ValueError
+        return self._p
+
+
+def test_apify_error_reason_is_logged_without_token(monkeypatch):
+    seen = {}
+
+    def fake_post(url, params=None, headers=None, json=None, timeout=None):
+        seen.update(url=url, params=params, headers=headers)
+        return _Resp(403, {"error": {"type": "platform-feature-disabled", "message": "Monthly usage hard limit exceeded"}})
+
+    monkeypatch.setattr(fa.requests, "post", fake_post)
+    try:
+        fa.fetch_scrapemint("secret-token", date(2026, 12, 14), date(2026, 12, 20), 0.5)
+        assert False, "expected SourceBlocked"
+    except fa.SourceBlocked as err:
+        assert "403" in str(err) and "Monthly usage hard limit" in str(err) and "secret-token" not in str(err)
+    assert "token" not in seen["params"] and "secret-token" not in seen["url"]
+    assert seen["headers"]["Authorization"] == "Bearer secret-token"
+
+
+def test_blocked_http_error_keeps_stored_rows(monkeypatch):
+    con = duckdb.connect()
+    fa.run(con, "t", date(2026, 12, 1), date(2026, 12, 7), 1.0, fetch=lambda *a: [SM], actor="scrapemint")
+    monkeypatch.setattr(fa.requests, "post", lambda *a, **k: _Resp(402, None, "Payment required"))
+    res = fa.run(con, "t", date(2026, 12, 1), date(2026, 12, 7), 1.0, actor="scrapemint")
+    assert res["status"] == "blocked"
+    assert con.execute("SELECT count(*) FROM econ_calendar").fetchone()[0] == 1
+
+
+def test_no_actuals_logs_field_names(caplog):
+    item = {k: v for k, v in SM.items() if k != "actual"}
+    with caplog.at_level("WARNING"):
+        df = fa.parse_scrapemint([item])
+    assert len(df) == 1 and df["actual"].isna().all()
+    assert "no 'actual' values" in caplog.text and "forecast" in caplog.text

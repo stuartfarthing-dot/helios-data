@@ -55,7 +55,7 @@ jobs:
         continue-on-error: true
         run: python -m helios_data.uk_ingest
       - name: Economic-calendar actual figures (Forex Factory via Apify scrapemint actor, pay per event)
-        continue-on-error: true
+        # last step, no continue-on-error: a blocked run, or a week with no actual figures, turns the run red
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |

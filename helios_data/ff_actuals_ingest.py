@@ -57,10 +57,22 @@ def _run_url(actor_id: str) -> str:
     return f"https://api.apify.com/v2/acts/{actor_id}/run-sync-get-dataset-items"
 
 
+def _apify_reason(r) -> str:
+    """Apify's own error type and message (never the token: it travels in a header, not the URL)."""
+    try:
+        err = (r.json() or {}).get("error") or {}
+    except ValueError:
+        err = {}
+    kind, msg = err.get("type") or "", err.get("message") or (r.text or "")[:200]
+    return f"Apify HTTP {r.status_code}" + (f" {kind}" if kind else "") + (f": {msg}" if msg else "")
+
+
 def _post(actor_id: str, token: str, body: dict, cap_usd: float) -> list[dict]:
-    r = requests.post(_run_url(actor_id), params={"token": token, "maxTotalChargeUsd": cap_usd, "timeout": 290},
-                      json=body, timeout=320)
-    r.raise_for_status()
+    r = requests.post(_run_url(actor_id), params={"maxTotalChargeUsd": cap_usd, "timeout": 290},
+                      headers={"Authorization": f"Bearer {token}"}, json=body, timeout=320)
+    if r.status_code >= 400:
+        # 402/403 = plan or usage limit, 401 = bad token: nothing useful will come back this run
+        raise SourceBlocked(_apify_reason(r))
     return r.json()
 
 
@@ -86,6 +98,9 @@ def fetch_scrapemint(token: str, start: date, end: date, cap_usd: float) -> list
 def parse_scrapemint(items: list[dict]) -> pd.DataFrame:
     if any(e.get("blocked") for e in items):
         raise SourceBlocked("scrapemint: Forex Factory blocked the run (row with blocked = true)")
+    if items and not any(e.get("actual") for e in items):
+        fields = sorted({k for e in items[:50] for k in e})
+        log.warning("scrapemint returned %d items but no 'actual' values; fields present: %s", len(items), ", ".join(fields))
     rows = []
     for e in items:
         if not e.get("title") or e.get("isAllDay") and not e.get("actual"):
@@ -243,7 +258,8 @@ def main(argv=None):
     con.close()
     print(f"ff_actuals ({actor}) {start} to {end}: {res['events']} events stored, {res['actuals']} with actuals, "
           f"about ${res['approx_cost_usd']:.2f}, status {res['status']}")
-    if res["status"] == "blocked" or (not args.test and end - start >= timedelta(days=7) and res["actuals"] == 0):
+    no_actuals = res["events"] > 0 and res["actuals"] == 0 and (args.test or end - start >= timedelta(days=7))
+    if res["status"] == "blocked" or no_actuals:
         raise SystemExit(2)                                         # shows as a failed step in Actions
 
 
