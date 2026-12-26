@@ -29,6 +29,11 @@ TERMS = {
     "SOYBEAN": "Soybean", "COTTON": "Cotton", "OJUICE": "Orange Juice", "NATGAS": "Natural Gas",
     "GASOIL": "Gas Oil", "LE=F": "Live Cattle", "HE=F": "Lean Hogs",
 }
+# Extra search terms tried when the first finds no commodity market (IG names vary: "London Cocoa",
+# "Sugar No.11", "London Gas Oil", "Chicago Wheat").
+ALT_TERMS = {"COCOA": ["London Cocoa", "NY Cocoa"], "SUGAR": ["Sugar No", "London Sugar"],
+             "ZW=F": ["Chicago Wheat", "London Wheat"], "COTTON": ["Cotton No"], "OJUICE": ["Orange"],
+             "GASOIL": ["Gasoil", "London Gas Oil"]}
 MAX_PER_TERM = 4
 
 SCHEMA = """
@@ -45,9 +50,11 @@ COLUMNS = ["as_of", "symbol", "epic", "name", "instrument_type", "expiry", "date
 
 
 def matching(results: list[dict], term: str) -> list[dict]:
-    """Search results whose name starts with the term, undated first, then by expiry as listed."""
+    """Commodity markets whose name contains the term, undated first, then by expiry as listed.
+    Shares with similar names (Coffee Inc, Corning, Wheaton Precious Metals) are excluded by type."""
     t = term.lower()
-    named = [m for m in results if (m.get("instrumentName") or "").lower().startswith(t)]
+    named = [m for m in results if t in (m.get("instrumentName") or "").lower()
+             and (m.get("instrumentType") or "COMMODITIES") == "COMMODITIES"]
     named.sort(key=lambda m: 0 if m.get("expiry") in ("DFB", "-") else 1)
     return named[:MAX_PER_TERM]
 
@@ -76,11 +83,14 @@ def update(con, ig, today=None) -> pd.DataFrame:
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     rows = []
     for sym, term in TERMS.items():
-        try:
-            found = matching(_paced(ig.search, term), term)
-        except Exception as e:
-            log.warning("%s: search failed: %s", sym, e)
-            continue
+        found = []
+        for t in [term] + ALT_TERMS.get(sym, []):
+            try:
+                found = matching(_paced(ig.search, t), t)
+            except Exception as e:
+                log.warning("%s: search '%s' failed: %s", sym, t, e)
+            if found:
+                break
         if not found:
             log.warning("%s: no IG market found for '%s'", sym, term)
         for m in found:
