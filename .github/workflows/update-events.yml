@@ -10,7 +10,11 @@ on:
         required: false
         default: ""
       ff_actuals:
-        description: "Actual figures: blank = from the last stored actual, test = last full week (measure cost), backfill = Apr 2025 to today"
+        description: "Apify actual figures (retired 26 Dec 2026): blank = skip, run = from the last stored actual, test = last full week, backfill = Apr 2025 to today"
+        required: false
+        default: ""
+      official_since:
+        description: "Official actual figures: first event date to fill (YYYY-MM-DD), blank = nightly window"
         required: false
         default: ""
       ff_actor:
@@ -58,12 +62,20 @@ jobs:
       - name: UK macro (Bank of England rates and gilt yields; ONS CPI, unemployment, earnings, GDP)
         continue-on-error: true
         run: python -m helios_data.uk_ingest
+      - name: Economic-calendar actual figures from official sources (ALFRED for the US, ONS for the UK)
+        continue-on-error: true
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          ARGS=""
+          if [ -n "${{ inputs.official_since }}" ]; then ARGS="--since ${{ inputs.official_since }}"; fi
+          python -m helios_data.official_actuals_ingest $ARGS
       - name: Economic-calendar actual figures (Forex Factory via Apify scrapemint actor, pay per event)
         # last step, no continue-on-error: a blocked run, or a week with no actual figures, turns the run red
-        # Paused on the nightly schedule (24 Dec): scrapemint returns events with blank actuals, so each night
-        # would spend ~$0.5 of the $5 monthly Apify allowance for nothing. Manual runs still work.
-        # To resume nightly, delete the 'if' line below.
-        if: github.event_name == 'workflow_dispatch'
+        # Retired 26 Dec 2026: scrapemint returns blank actual figures (a copy of the free weekly feed) and
+        # romajure broke in November. Replaced by the official-sources step above. Runs only when started by
+        # hand with ff_actuals set (run, test or backfill), so an ordinary manual run spends nothing on Apify.
+        if: github.event_name == 'workflow_dispatch' && inputs.ff_actuals != ''
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
