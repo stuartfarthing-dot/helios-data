@@ -223,7 +223,8 @@ YAHOO_DAILY = ["GDX", "GDXJ", "SIL", "SILJ", "GLD", "SLV", "^FTSE"]
 # tick counts (a weak proxy: see 'Volume checks with real exchange volume'). Yahoo's "=F" series follow
 # the front contract, so volume dips around each roll; compare volume with its own recent median and
 # treat roll weeks with care. COMEX/NYMEX metals and energy, CME equity indices.
-YAHOO_FUTURES = ["GC=F", "SI=F", "PL=F", "HG=F", "BZ=F", "CL=F", "ES=F", "NQ=F", "YM=F", "RTY=F"]
+YAHOO_FUTURES = ["GC=F", "SI=F", "PL=F", "HG=F", "BZ=F", "CL=F", "ES=F", "NQ=F", "YM=F", "RTY=F",
+                 "NG=F", "HO=F"]   # natural gas and NY heating oil (diesel; the nearest Yahoo proxy for ICE gasoil), 26 Dec 2026
 
 # ETFs as a "second crowd" (24 Nov 2026, Q16): what fund buyers do alongside the CFD markets.
 # Broad US (SPY, QQQ, IWM), leveraged long/short (TQQQ, SQQQ, SPXU - retail fear and greed),
