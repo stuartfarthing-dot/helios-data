@@ -13,11 +13,11 @@ DETAIL = {"instrument": {"epic": "MT.D.KC.Month1.IP", "name": "Coffee (US$)", "t
 
 
 def test_matching_prefers_undated_and_name_prefix():
-    res = [{"epic": "a", "instrumentName": "Coffee (US$)", "expiry": "MAR-27"},
-           {"epic": "b", "instrumentName": "Coffee (US$)", "expiry": "DFB"},
-           {"epic": "c", "instrumentName": "Coffee Holdings Inc", "expiry": "-"},
-           {"epic": "d", "instrumentName": "London Coffee", "expiry": "MAR-27"}]
-    assert [m["epic"] for m in md.matching(res, "Coffee")] == ["b", "c", "a"]
+    res = [{"epic": "a", "instrumentName": "Coffee Arabica", "expiry": "MAR-27", "instrumentType": "COMMODITIES"},
+           {"epic": "b", "instrumentName": "Coffee Arabica", "expiry": "DFB", "instrumentType": "COMMODITIES"},
+           {"epic": "c", "instrumentName": "Coffee Inc", "expiry": "DFB", "instrumentType": "SHARES"},
+           {"epic": "d", "instrumentName": "London Coffee", "expiry": "MAR-27", "instrumentType": "COMMODITIES"}]
+    assert [m["epic"] for m in md.matching(res, "Coffee")] == ["b", "a", "d"]
 
 
 def test_parse_details_dated_and_spread():
