@@ -109,5 +109,58 @@ def test_nightly_start_from_feed_then_from_last_official():
     con = calendar([(date(2026, 11, 8), None, "USD", "high", "CPI m/m", None, None)])
     assert oa.nightly_start(con, date(2026, 12, 26)) == date(2026, 11, 8)
     con.execute("INSERT INTO econ_calendar VALUES ('2026-12-16', NULL, 'GBP', 'high', 'CPI y/y', '3.8%', '3.7%', '3.6%', 'official')")
-    assert oa.nightly_start(con, date(2026, 12, 26)) == date(2026, 12, 13)
+    assert oa.nightly_start(con, date(2026, 12, 26)) == date(2026, 12, 9)
     assert oa.nightly_start(con, date(2027, 6, 1)) == date(2027, 4, 2)   # never more than 60 days back
+
+
+RBA_H5 = "\r\n".join([
+    "H5 LABOUR FORCE,,,",
+    "Title,Employed persons,Unemployment rate,Unemployment rate",
+    "Description,Employed; Persons,Unemployment rate; Persons,Unemployment rate; Persons",
+    "Frequency,Monthly,Monthly,Monthly",
+    "Type,Seasonally adjusted,Seasonally adjusted,Original",
+    "Units,'000,Per cent,Per cent",
+    ",,,",
+    "Source,ABS 6202.0,ABS 6202.0,ABS 6202.0",
+    "Publication date,17-Dec-2026,17-Dec-2026,17-Dec-2026",
+    "Series ID,GLFSEPTPOPSA,GLFSURSA,GLFSURNSA",
+    "31-Oct-2026,14800.0,4.9,4.8",
+    "30-Nov-2026,14821.5,4.9,4.7",
+])
+
+EURO_JS = {"id": ["freq", "unit", "coicop18", "geo", "time"], "size": [1, 1, 1, 1, 2],
+           "dimension": {"time": {"category": {"index": {"2026-10": 0, "2026-11": 1}}}},
+           "value": {"0": 4.0, "1": 3.7}}
+
+
+def test_rba_columns_by_title_and_values():
+    cols = oa.parse_rba(RBA_H5)
+    emp = oa.rba_column(cols, oa.MAP[("AUD", "Employment Change")])
+    ur = oa.rba_column(cols, oa.MAP[("AUD", "Unemployment Rate")])
+    assert (emp["id"], ur["id"]) == ("GLFSEPTPOPSA", "GLFSURSA")     # SA chosen over original
+    day = date(2026, 12, 17)
+    assert oa.fmt(oa.rba_value(emp, oa.MAP[("AUD", "Employment Change")], day), "k1") == "21.5K"
+    assert oa.rba_value(ur, oa.MAP[("AUD", "Unemployment Rate")], day) == 4.9
+    assert oa.rba_value(ur, oa.MAP[("AUD", "Unemployment Rate")], date(2027, 1, 21)) is None   # not published yet
+
+
+def test_rba_no_match_lists_columns():
+    try:
+        oa.rba_column(oa.parse_rba(RBA_H5), oa.Rba("h5", titles=("wage price index",)))
+    except ValueError as e:
+        assert "GLFSURSA" in str(e)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_rba_quarter_reference():
+    gdp = oa.MAP[("AUD", "GDP q/q")]
+    assert oa.rba_ref(gdp, date(2026, 12, 2)) == (2026, 9)
+    assert oa.rba_ref(gdp, date(2027, 3, 3)) == (2026, 12)
+    assert oa.rba_ref(oa.MAP[("AUD", "CPI m/m")], date(2026, 11, 25)) == (2026, 10)
+
+
+def test_eurostat_flash_month():
+    assert oa.euro_value(EURO_JS, date(2026, 12, 1)) == 3.7          # November flash
+    assert oa.euro_value(EURO_JS, date(2026, 11, 3)) == 4.0          # October
+    assert oa.euro_value(EURO_JS, date(2027, 1, 7)) is None          # December not in yet

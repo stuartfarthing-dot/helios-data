@@ -10,7 +10,7 @@ now taken from the statistics publisher itself and stored beside Forex Factory's
 
 Downstream: research.macro_surprise_src reads source IN ('ff_actuals', 'official'), preferring 'official'.
 
-Sources (phase 1):
+Sources (phase 1, US and UK; phase 2, Australia and euro area, 26 Dec 2026):
   * US  - ALFRED (FRED's vintage archive, St. Louis Fed), the figure AS FIRST PUBLISHED: observations are read
           for the vintage dated on the release day, and the release day must be one of the series' vintage
           dates, otherwise the event is left for a later night. Needs FRED_API_KEY (already a secret).
@@ -19,12 +19,19 @@ Sources (phase 1):
           possibly revised when an older event is filled late. Nothing is stored until the series' release date
           has reached the event date.
 
+  * AUD - RBA statistical tables G4, H5, H1, H4 (no key), which republish the ABS figures on release day. The
+          column is found by its title; if no column matches, the error lists every column so the map can be
+          fixed. Nothing is stored until the column's publication date has reached the event date.
+  * EUR - Eurostat flash HICP (prc_hicp_minr, headline and core), the month 10 days before the release.
+          First-release on flash night; a late fill takes today's figure (possibly the final, not the flash).
+  Not yet covered: German prelim CPI and GDP (Destatis), Spanish flash CPI (INE).
+
 Each figure is worked out the way Forex Factory shows it (m/m or y/y %, change in thousands, level) and rounded to
 Forex Factory's precision, so actual and forecast compare like for like (research.econ_num parses both).
 Private surveys (PMIs, ISM, UoM, Conference Board, ADP, ZEW, ifo, Caixin) have no official source and are not
 covered; their archive history stays.
 
-Nightly it looks at Forex Factory events from three days before the latest stored official actual (at most 60
+Nightly it looks at Forex Factory events from seven days before the latest stored official actual (at most 60
 days back; on the first run from the start of ff_weekly), and fills any covered event with no official actual
 yet. A source that fails is logged and the rest carry on; the step fails only if every lookup failed.
 
@@ -35,6 +42,8 @@ yet. A source that fails is logged and the rest carry on; the step fails only if
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import logging
 import os
 import time
@@ -50,7 +59,7 @@ UA = {"User-Agent": "Mozilla/5.0 (helios-data research; contact via GitHub)"}
 FRED_OBS = "https://api.stlouisfed.org/fred/series/observations"
 FRED_VINTAGES = "https://api.stlouisfed.org/fred/series/vintagedates"
 SOURCE = "official"
-NIGHTLY_BACK_DAYS = 3
+NIGHTLY_BACK_DAYS = 7
 NIGHTLY_MAX_DAYS = 60
 COLUMNS = ["event_date", "event_time_utc", "currency", "impact", "event", "actual", "forecast", "previous", "source"]
 
@@ -71,6 +80,32 @@ class Ons:
     datasets: tuple
     path: str
     lag: int | str
+    fmt: str = "pct1"
+
+
+@dataclass(frozen=True)
+class Rba:
+    """An Australian release from an RBA statistical table (the RBA republishes ABS figures on release day).
+    The column is found by its title (normalised: lower case, plain hyphens): `titles` are exact matches tried
+    in order; otherwise every word in `contains` and none in `exclude` must appear, with `kind` in the Type row.
+    how: level or diff (change on the previous observation). ref: 'm' = previous month, 'q' = latest quarter
+    that ended at least 30 days before the release."""
+    table: str
+    titles: tuple = ()
+    contains: tuple = ()
+    exclude: tuple = ()
+    kind: str = ""
+    how: str = "level"
+    fmt: str = "pct1"
+    ref: str = "m"
+
+
+@dataclass(frozen=True)
+class Euro:
+    """A euro-area release from Eurostat (JSON-stat API). `params` select one series (geo, classification,
+    unit); the reference month of a flash estimate is the month 10 days before the release."""
+    dataset: str
+    params: tuple
     fmt: str = "pct1"
 
 
@@ -117,6 +152,21 @@ MAP: dict[tuple[str, str], Fred | Ons] = {
     ("GBP", "GDP m/m"): Ons("ECYX", ("mgdp",), GDP, 2),
     ("GBP", "Prelim GDP q/q"): Ons("IHYQ", ("pn2", "qna"), GDP, "q"),
     ("GBP", "Retail Sales m/m"): Ons("J5EC", ("drsi",), RETAIL, 1),
+    # --- Australia (phase 2): RBA tables G4 (monthly CPI, from Jan 2026), H5 (labour force), H1 (GDP), H4 (wages)
+    ("AUD", "CPI m/m"): Rba("g4", titles=("monthly inflation",)),
+    ("AUD", "CPI y/y"): Rba("g4", titles=("year-ended inflation",)),
+    ("AUD", "Trimmed Mean CPI m/m"): Rba("g4", titles=("monthly trimmed mean inflation",)),
+    ("AUD", "Employment Change"): Rba("h5", contains=("employ",), kind="seasonally",
+                                      exclude=("unemploy", "full", "part", "rate", "ratio", "hours", "under", "population"),
+                                      how="diff", fmt="k1"),
+    ("AUD", "Unemployment Rate"): Rba("h5", titles=("unemployment rate",), kind="seasonally"),
+    ("AUD", "GDP q/q"): Rba("h1", contains=("gdp", "growth"), exclude=("year", "capita", "nominal", "income"),
+                            kind="seasonally", ref="q"),
+    ("AUD", "Wage Price Index q/q"): Rba("h4", contains=("wage price index",), exclude=("year",),
+                                         kind="seasonally", ref="q"),
+    # --- Euro area (phase 2): Eurostat flash HICP (prc_hicp_minr carries the flash estimate from Jan 2026)
+    ("EUR", "CPI Flash Estimate y/y"): Euro("prc_hicp_minr", (("geo", "EA"), ("coicop18", "TOTAL"), ("unit", "RCH_A"))),
+    ("EUR", "Core CPI Flash Estimate y/y"): Euro("prc_hicp_minr", (("geo", "EA"), ("coicop18", "TOT_X_NRG_FOOD"), ("unit", "RCH_A"))),
 }
 
 
@@ -134,6 +184,8 @@ def fmt(x: float, how: str) -> str:
         return f"{_round(x, 1)}"
     if how == "k0":                          # series in thousands, change shown as e.g. 92K / -12K
         return f"{_round(x, 0)}K"
+    if how == "k1":                          # series in thousands, change shown as e.g. 21.5K
+        return f"{_round(x, 1)}K"
     if how == "kcount":                      # series in units (claims), shown in thousands
         return f"{_round(x / 1000, 0)}K"
     if how == "m2":                          # series in thousands (JOLTS), shown in millions
@@ -233,6 +285,113 @@ def ons_value(js: dict, label: str, release: date) -> float | None:
     return None
 
 
+# ---------------------------------------------------------------------------- RBA (Australia)
+RBA_URL = "https://www.rba.gov.au/statistics/tables/csv/{}-data.csv"
+
+
+def fetch_rba(table: str) -> str:
+    r = requests.get(RBA_URL.format(table), timeout=60, headers=UA)
+    r.raise_for_status()
+    return r.content.decode("utf-8-sig", errors="replace")
+
+
+def _norm(t: str) -> str:
+    return " ".join(t.lower().replace("\u2013", "-").replace("\u2014", "-").replace("\u2012", "-").split())
+
+
+def parse_rba(text: str) -> list[dict]:
+    """One dict per column: its header rows (title, type, units, publication date, series id) and observations."""
+    rows = list(csv.reader(io.StringIO(text.replace("\r\n", "\n").replace("\r", "\n"))))
+    meta = {_norm(r[0]): r for r in rows if r and r[0].strip() and pd.isna(pd.to_datetime(r[0].strip(), format="%d-%b-%Y", errors="coerce"))}
+    ids = meta.get("series id")
+    if ids is None:
+        raise ValueError("RBA table: no 'Series ID' row")
+    cols = []
+    for j in range(1, len(ids)):
+        if not ids[j].strip():
+            continue
+        get = lambda k: (meta.get(k) or [])[j].strip() if j < len(meta.get(k) or []) else ""
+        cols.append({"id": ids[j].strip(), "title": get("title"), "type": get("type"), "units": get("units"),
+                     "published": pd.to_datetime(get("publication date"), format="%d-%b-%Y", errors="coerce"), "obs": {}})
+    for r in rows:
+        if not r or not r[0].strip():
+            continue
+        d = pd.to_datetime(r[0].strip(), format="%d-%b-%Y", errors="coerce")
+        if pd.isna(d):
+            continue
+        for c, j in zip(cols, [j for j in range(1, len(ids)) if ids[j].strip()]):
+            try:
+                c["obs"][(d.year, d.month)] = float(r[j].strip())
+            except (ValueError, IndexError):
+                continue
+    return cols
+
+
+def rba_column(cols: list[dict], src: Rba) -> dict:
+    ok = [c for c in cols if not src.kind or src.kind in c["type"].lower()]
+    for t in src.titles:
+        hit = [c for c in ok if _norm(c["title"]) == t]
+        if hit:
+            return hit[0]
+    if src.contains:
+        hit = [c for c in ok if all(w in _norm(c["title"]) for w in src.contains)
+               and not any(w in _norm(c["title"]) for w in src.exclude)]
+        if len(hit) == 1:
+            return hit[0]
+        if len(hit) > 1:
+            raise ValueError(f"RBA {src.table}: {len(hit)} columns match: " + "; ".join(f"{c['id']} '{c['title']}' ({c['type']})" for c in hit))
+    raise ValueError(f"RBA {src.table}: no column matches; columns are: " + "; ".join(f"{c['id']} '{c['title']}' ({c['type']})" for c in cols))
+
+
+def rba_ref(src: Rba, release: date) -> tuple[int, int]:
+    """(year, month) of the observation a release reports; quarters are dated by their last month."""
+    if src.ref == "q":
+        d = release - timedelta(days=30)
+        q = (d.month - 1) // 3
+        return (d.year, 3 * q) if q > 0 else (d.year - 1, 12)
+    y, m = release.year, release.month - 1
+    return (y, m) if m >= 1 else (y - 1, 12)
+
+
+def rba_value(col: dict, src: Rba, release: date) -> float | None:
+    if pd.notna(col["published"]) and col["published"].date() < release:
+        return None                                    # table not yet updated for this release
+    ym = rba_ref(src, release)
+    if ym not in col["obs"]:
+        return None
+    if src.how == "level":
+        return col["obs"][ym]
+    earlier = [k for k in col["obs"] if k < ym]
+    return col["obs"][ym] - col["obs"][max(earlier)] if earlier else None
+
+
+# ---------------------------------------------------------------------------- Eurostat (euro area)
+EUROSTAT = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{}"
+
+
+def fetch_euro(src: Euro) -> dict:
+    params = dict(src.params) | {"format": "JSON", "lastTimePeriod": 6}
+    r = requests.get(EUROSTAT.format(src.dataset), params=params, timeout=90, headers=UA)
+    r.raise_for_status()
+    return r.json()
+
+
+def euro_value(js: dict, release: date) -> float | None:
+    """The flash month's value from a one-series JSON-stat answer (only the time dimension has several values)."""
+    d = release - timedelta(days=10)
+    label = f"{d.year}-{d.month:02d}"
+    sizes, ids = js.get("size") or [], js.get("id") or []
+    if "time" not in ids:
+        return None
+    if any(n != 1 for k, n in zip(ids, sizes) if k != "time"):
+        raise ValueError("Eurostat answer holds more than one series")
+    tindex = js["dimension"]["time"]["category"]["index"]
+    if label not in tindex:
+        return None
+    v = (js.get("value") or {}).get(str(tindex[label]))
+    return None if v is None else float(v)
+
+
 # ---------------------------------------------------------------------------- engine
 def candidates(con, start: date, end: date, redo: bool = False) -> pd.DataFrame:
     """Forex Factory events in [start, end] that this module covers and that have no official actual yet."""
@@ -251,7 +410,7 @@ def candidates(con, start: date, end: date, redo: bool = False) -> pd.DataFrame:
 
 
 def actual_for(ev, key: str | None, fred_obs=fetch_fred_obs, fred_vint=fetch_fred_vintages, ons=fetch_ons,
-               cache: dict | None = None) -> str | None:
+               rba=fetch_rba, euro=fetch_euro, cache: dict | None = None) -> str | None:
     """The official figure for one Forex Factory event, formatted like Forex Factory, or None if not out yet."""
     cache = {} if cache is None else cache
     src = MAP[(ev["currency"], ev["event"])]
@@ -268,6 +427,18 @@ def actual_for(ev, key: str | None, fred_obs=fetch_fred_obs, fred_vint=fetch_fre
         if ok not in cache:
             cache[ok] = fred_obs(src.series, key, day)
         x = fred_value(cache[ok], src.how)
+        return None if x is None else _fix_neg_zero(fmt(x, src.fmt))
+    if isinstance(src, Rba):
+        ck = ("rba", src.table)
+        if ck not in cache:
+            cache[ck] = parse_rba(rba(src.table))
+        x = rba_value(rba_column(cache[ck], src), src, day)
+        return None if x is None else _fix_neg_zero(fmt(x, src.fmt))
+    if isinstance(src, Euro):
+        ck = ("euro", src.dataset, src.params)
+        if ck not in cache:
+            cache[ck] = euro(src)
+        x = euro_value(cache[ck], day)
         return None if x is None else _fix_neg_zero(fmt(x, src.fmt))
     label = ons_ref_label(src, day)
     for ds in src.datasets:
