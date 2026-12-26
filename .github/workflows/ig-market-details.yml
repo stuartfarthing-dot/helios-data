@@ -1,4 +1,4 @@
-name: IG market details (commodities: minimum bet, dated or undated, spread)
+name: "IG market details (commodities, minimum bet, dated or undated, spread)"
 
 # Read-only on IG. Records IG's minimum bet, contract type (undated cash vs dated forward), spread and
 # margin for the softs, grains, energy and livestock markets (helios_data.ig_market_details, table
