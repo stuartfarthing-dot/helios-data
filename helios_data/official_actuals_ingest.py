@@ -108,12 +108,12 @@ MAP: dict[tuple[str, str], Fred | Ons] = {
     ("USD", "Advance GDP q/q"): Fred("A191RL1Q225SBEA", "qlevel", "pct1"),
     ("USD", "Prelim GDP q/q"): Fred("A191RL1Q225SBEA", "qlevel", "pct1"),
     ("USD", "Final GDP q/q"): Fred("A191RL1Q225SBEA", "qlevel", "pct1"),
-    ("USD", "Empire State Manufacturing Index"): Fred("GACDINA066MNFRBNY", "level", "lvl1"),
+    ("USD", "Empire State Manufacturing Index"): Fred("GACDISA066MSFRBNY", "level", "lvl1"),   # seasonally adjusted headline
     ("USD", "Philly Fed Manufacturing Index"): Fred("GACDFSA066MSFRBPHI", "level", "lvl1"),
     # --- UK
     ("GBP", "CPI y/y"): Ons("D7G7", ("mm23",), INFL, 1),
     ("GBP", "Average Earnings Index 3m/y"): Ons("KAC3", ("lms",), LMS_EARN, 2),
-    ("GBP", "Unemployment Rate"): Ons("MGSX", ("lms",), LMS_UNEMP, 2),
+    ("GBP", "Unemployment Rate"): Ons("MGSX", ("lms",), LMS_UNEMP, 3),   # ONS dates the 3 months by the middle one
     ("GBP", "GDP m/m"): Ons("ECYX", ("mgdp",), GDP, 2),
     ("GBP", "Prelim GDP q/q"): Ons("IHYQ", ("pn2", "qna"), GDP, "q"),
     ("GBP", "Retail Sales m/m"): Ons("J5EC", ("drsi",), RETAIL, 1),

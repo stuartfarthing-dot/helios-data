@@ -46,6 +46,7 @@ def test_ons_reference_periods():
     cpi, earn, gdpq = oa.MAP[("GBP", "CPI y/y")], oa.MAP[("GBP", "Average Earnings Index 3m/y")], oa.MAP[("GBP", "Prelim GDP q/q")]
     assert oa.ons_ref_label(cpi, date(2026, 12, 16)) == "2026 NOV"
     assert oa.ons_ref_label(earn, date(2026, 12, 15)) == "2026 OCT"
+    assert oa.ons_ref_label(oa.MAP[("GBP", "Unemployment Rate")], date(2026, 12, 15)) == "2026 SEP"   # Aug-Oct
     assert oa.ons_ref_label(cpi, date(2027, 1, 20)) == "2026 DEC"
     assert oa.ons_ref_label(gdpq, date(2026, 11, 12)) == "2026 Q3"
     assert oa.ons_ref_label(gdpq, date(2027, 2, 12)) == "2026 Q4"
