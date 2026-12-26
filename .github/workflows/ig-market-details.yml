@@ -1,0 +1,34 @@
+name: IG market details (commodities: minimum bet, dated or undated, spread)
+
+# Read-only on IG. Records IG's minimum bet, contract type (undated cash vs dated forward), spread and
+# margin for the softs, grains, energy and livestock markets (helios_data.ig_market_details, table
+# ig_market_details). Monthly, Sunday 21 UTC on the first weekend, plus manual runs. Added 26 Dec 2026.
+
+on:
+  schedule:
+    - cron: "41 20 1-7 * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: update-data          # shared with the other loads, so they never write at once
+  cancel-in-progress: false
+
+jobs:
+  details:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      IG_API_KEY: ${{ secrets.IG_API_KEY }}
+      IG_USERNAME: ${{ secrets.IG_USERNAME }}
+      IG_PASSWORD: ${{ secrets.IG_PASSWORD }}
+      IG_ACC_TYPE: ${{ secrets.IG_ACC_TYPE }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: IG market details (read-only)
+        run: python -m helios_data.ig_market_details --show

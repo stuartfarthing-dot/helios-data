@@ -13,6 +13,10 @@ on:
         description: "Actual figures: blank = from the last stored actual, test = last full week (measure cost), backfill = Apr 2025 to today"
         required: false
         default: ""
+      ff_actor:
+        description: "Apify actor for actual figures: blank = scrapemint (default), or romajure (backup)"
+        required: false
+        default: ""
 
 concurrency:
   group: update-events
@@ -66,4 +70,5 @@ jobs:
           ARGS=""
           if [ "${{ inputs.ff_actuals }}" = "test" ]; then ARGS="--test"; fi
           if [ "${{ inputs.ff_actuals }}" = "backfill" ]; then ARGS="--backfill"; fi
+          if [ -n "${{ inputs.ff_actor }}" ]; then ARGS="$ARGS --actor ${{ inputs.ff_actor }}"; fi
           python -m helios_data.ff_actuals_ingest $ARGS
